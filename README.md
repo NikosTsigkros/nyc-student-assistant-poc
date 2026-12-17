@@ -13,6 +13,15 @@ If the graph lacks a deadline, the assistant should say so instead of guessing.
 Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open
 http://localhost:3000. Validate with `npm run typecheck` and `npm run build`.
 
+## Local knowledge graph
+
+Copy `.env.example` to `.env` and set a unique NEO4J_PASSWORD (16+ alphanumeric
+characters). Start Docker Desktop and run `docker compose up -d`. Once Neo4j
+is ready, open http://localhost:7474, connect to bolt://localhost:7687 as
+`neo4j` with that password and run the contents of `data/demo.cypher`.
+The fictional DEMO101 module has a dated report and an undated presentation.
+Stop with `docker compose down`; the volume retains the data and password.
+
 ## AI assistance
 
 OpenAI Codex assisted with setup, documentation and implementation.
