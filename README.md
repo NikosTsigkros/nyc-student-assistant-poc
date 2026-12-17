@@ -22,6 +22,14 @@ is ready, open http://localhost:7474, connect to bolt://localhost:7687 as
 The fictional DEMO101 module has a dated report and an undated presentation.
 Stop with `docker compose down`; the volume retains the data and password.
 
+## Ask a question
+
+Try "When is the DEMO101 report due?" Without a key, the API returns
+the graph records directly. To enable generated answers via the Vercel AI SDK,
+set OPENAI_API_KEY and OPENAI_MODEL in `.env` and restart Next.js.
+This sends questions and retrieved facts to OpenAI and may incur charges.
+Use fictional data only. Keep this unauthenticated demo local.
+
 ## AI assistance
 
 OpenAI Codex assisted with setup, documentation and implementation.
