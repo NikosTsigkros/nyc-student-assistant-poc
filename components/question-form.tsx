@@ -16,6 +16,7 @@ export function QuestionForm() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
+  const [moduleCode, setModuleCode] = useState<string>();
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -34,9 +35,10 @@ export function QuestionForm() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, moduleCode }),
       });
-      const { answer, source } = await response.json();
+      const { answer, source, code } = await response.json();
+      setModuleCode(code);
       setMessages(previous => [...previous, { role: "assistant", text: answer, source }]);
     } catch {
       setMessages(previous => [...previous, { role: "assistant", text: "Connection failed. Please try again." }]);
@@ -56,6 +58,7 @@ export function QuestionForm() {
           aria-label="New chat"
           onClick={() => {
             setMessages([]);
+            setModuleCode(undefined);
             setDraft("");
             input.current?.focus();
           }}
@@ -110,7 +113,7 @@ export function QuestionForm() {
           }}>
           <textarea ref={input} rows={1} maxLength={300} aria-label="Message"
             className="max-h-36 min-w-0 flex-1 field-sizing-content resize-none px-2 py-2 outline-none"
-            placeholder="Ask about DEMO101…" value={draft} onChange={event => setDraft(event.target.value)}
+            placeholder={moduleCode ? `Follow up on ${moduleCode}…` : "Ask about DEMO101…"} value={draft} onChange={event => setDraft(event.target.value)}
             onKeyDown={event => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
