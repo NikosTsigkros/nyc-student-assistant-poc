@@ -1,5 +1,5 @@
 import { openai } from "@ai-sdk/openai";
-import { generateText } from "ai";
+import { isStepCount, jsonSchema, streamText, tool } from "ai";
 import { assessments } from "@/lib/graph";
 
 export async function POST(request: Request) {
@@ -15,9 +15,62 @@ export async function POST(request: Request) {
     return Response.json({ answer: "Include a module code, for example DEMO101." });
   }
 
+  let lookup: ReturnType<typeof assessments> | undefined;
+  const load = () => lookup ??= assessments(code);
+  const source = "Source: " + code + " · data/demo.cypher (fictional)";
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const result = streamText({
+        model: openai.chat(process.env.OPENAI_MODEL || "gpt-4o-mini"),
+        system: "Answer in the user's language using only the assessment tool results. Never infer missing dates. Decline unrelated requests.",
+        prompt: `Module: ${code}\n${question}`,
+        tools: {
+          lookupAssessments: tool({
+            description: "Read the current module's assessments and deadlines from Neo4j.",
+            inputSchema: jsonSchema<Record<string, never>>({
+              type: "object", properties: {}, additionalProperties: false,
+            }),
+            execute: load,
+          }),
+        },
+        prepareStep: ({ stepNumber }) => ({ toolChoice: stepNumber === 0 ? "required" : "none" }),
+        stopWhen: isStepCount(2),
+        abortSignal: request.signal,
+        timeout: 30000,
+        maxRetries: 0,
+        onError: () => console.warn("AI stream unavailable"),
+      });
+      const reader = result.textStream.getReader();
+      const first = await reader.read();
+      if (!first.done && lookup && (await lookup).length) {
+        const stream = new ReadableStream<string>({
+          start(controller) {
+            controller.enqueue(first.value);
+          },
+          async pull(controller) {
+            const chunk = await reader.read();
+            if (chunk.done) controller.close();
+            else controller.enqueue(chunk.value);
+          },
+          cancel: () => reader.cancel(),
+        });
+        return new Response(stream.pipeThrough(new TextEncoderStream()), {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Module": code,
+          },
+        });
+      }
+      await reader.cancel();
+    } catch {
+      console.warn("Returning graph facts instead of generated text.");
+    }
+  }
+
   let rows;
   try {
-    rows = await assessments(code);
+    rows = await load();
   } catch {
     return Response.json({ answer: "Check the local Neo4j connection and password." }, { status: 503 });
   }
@@ -25,21 +78,6 @@ export async function POST(request: Request) {
     return Response.json({ answer: "No assessments found for " + code + "." });
   }
 
-  const facts = rows.map(row => row.title + ": " + row.deadline).join("\n");
-  const source = "Source: " + code + " · data/demo.cypher (fictional)";
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      const result = await generateText({
-        model: openai(process.env.OPENAI_MODEL || "gpt-4o-mini"),
-        system: "Answer in the user's language using only the assessment facts below. Never infer missing dates.\n" + facts,
-        prompt: `Module: ${code}\n${question}`,
-        maxRetries: 0,
-      });
-      if (result.text) return Response.json({ answer: result.text, source, code });
-    } catch {
-      console.warn("OpenAI unavailable; returning graph facts.");
-    }
-  }
   const terms = new Set(question.toLowerCase().match(/[a-z]+/g));
   const matches = rows.filter(row =>
     row.title.toLowerCase().split(/\s+/).some((word: string) => terms.has(word))

@@ -27,7 +27,12 @@ Stop with `docker compose down`; the volume retains the data and password.
 Try "When is the DEMO101 report due?" Without a key, the API returns
 the graph records directly. To enable generated answers via the Vercel AI SDK,
 set OPENAI_API_KEY and OPENAI_MODEL in `.env` and restart Next.js.
+Use a Chat Completions model with tool calling. The first step requires
+the read-only Neo4j tool for the selected module. The second streams the
+answer. The browser retains the module code for follow-ups, not a server-side
+chat history. New chat clears the context.
 This sends questions and retrieved facts to OpenAI and may incur charges.
+If generation fails before streaming starts, the app returns graph facts.
 Use fictional data only. Keep this unauthenticated demo local.
 
 ## AI assistance

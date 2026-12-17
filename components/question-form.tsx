@@ -27,7 +27,11 @@ export function QuestionForm() {
   async function ask(value: string) {
     const question = value.trim();
     if (!question || pending) return;
-    setMessages(previous => [...previous, { role: "user", text: question }]);
+    const history: Message[] = [...messages, { role: "user", text: question }];
+    setMessages(history);
+    function reply(text: string, source?: string) {
+      setMessages([...history, { role: "assistant", text, source }]);
+    }
     setDraft("");
     setPending(true);
     input.current?.focus();
@@ -37,11 +41,24 @@ export function QuestionForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, moduleCode }),
       });
-      const { answer, source, code } = await response.json();
-      setModuleCode(code);
-      setMessages(previous => [...previous, { role: "assistant", text: answer, source }]);
+      const module = response.headers.get("X-Module");
+      if (module && response.body) {
+        setModuleCode(module);
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let text = "";
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          text += chunk.value;
+          reply(text, `OpenAI · Source: ${module} · Neo4j (fictional)`);
+        }
+      } else {
+        const { answer, source, code } = await response.json();
+        setModuleCode(code);
+        reply(answer, source && `Graph only · ${source}`);
+      }
     } catch {
-      setMessages(previous => [...previous, { role: "assistant", text: "Connection failed. Please try again." }]);
+      reply("Connection interrupted. Please try again.");
     } finally {
       setPending(false);
     }
@@ -99,7 +116,7 @@ export function QuestionForm() {
               {message.source && <footer className="text-xs text-slate-500">{message.source}</footer>}
             </article>
           ))}
-          {pending && <p className="flex items-center gap-2 text-sm text-teal-800">
+          {pending && messages.at(-1)?.role === "user" && <p className="flex items-center gap-2 text-sm text-teal-800">
             <LoaderCircle size={16} className="motion-safe:animate-spin" /> Checking assessments…
           </p>}
           <div ref={end} />
