@@ -8,32 +8,132 @@ For example, given a module code, the assistant should retrieve its assessment
 and deadline, then explain the result with a reference to the source.
 If the graph lacks a deadline, the assistant should say so instead of guessing.
 
-## Development
+## Run locally
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open
-http://localhost:3000. Validate with `npm run typecheck` and `npm run build`.
+**Neo4j is required for assessment lookups. OpenAI is optional.** Start
+without an API key to verify the database first. The app runs on your
+computer; only Neo4j runs in Docker. No separate Neo4j or Java installation
+is needed.
 
-## Local knowledge graph
+### 1. Install the project
 
-Copy `.env.example` to `.env` and set a unique NEO4J_PASSWORD (16+ alphanumeric
-characters). Start Docker Desktop and run `docker compose up -d`. Once Neo4j
-is ready, open http://localhost:7474, connect to bolt://localhost:7687 as
-`neo4j` with that password and run the contents of `data/demo.cypher`.
-The fictional DEMO101 module has a dated report and an undated presentation.
-Stop with `docker compose down`; the volume retains the data and password.
+Install Git, Node.js 24 with npm, and Docker Desktop (or Docker Engine with
+Compose v2). Start Docker, then run these commands in a terminal:
 
-## Ask a question
+```sh
+git clone https://github.com/NikosTsigkros/nyc-student-assistant-poc.git
+cd nyc-student-assistant-poc
+npm ci
+cp .env.example .env
+```
 
-Try "When is the DEMO101 report due?" Without a key, the API returns
-the graph records directly. To enable generated answers via the Vercel AI SDK,
-set OPENAI_API_KEY and OPENAI_MODEL in `.env` and restart Next.js.
-Use a Chat Completions model with tool calling. The first step requires
-the read-only Neo4j tool for the selected module. The second streams the
-answer. The browser retains the module code for follow-ups, not a server-side
-chat history. New chat clears the context.
-This sends questions and retrieved facts to OpenAI and may incur charges.
-If generation fails before streaming starts, the app returns graph facts.
-Use fictional data only. Keep this unauthenticated demo local.
+On Windows PowerShell, use `Copy-Item .env.example .env` for the last step.
+If you already have a `.env`, edit it instead of overwriting it.
+
+Open `.env` in your editor. Replace the password placeholder with a unique
+password of at least 16 letters and digits. Leave the API key blank for now.
+
+```dotenv
+NEO4J_PASSWORD=replaceWithYourOwnPassword
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+```
+
+Keep `.env` private. Run all terminal commands from the repository root.
+
+### 2. Start Neo4j
+
+```sh
+docker compose up -d neo4j
+docker compose logs -f neo4j
+```
+
+The first run downloads the database image. Wait for Neo4j to report
+`Started.`, then press Ctrl+C to stop following the logs. The database
+keeps running.
+
+### 3. Load the demo data once
+
+Starting Docker creates a database but **does not import the sample graph**.
+
+1. Open [Neo4j Browser](http://127.0.0.1:7474/browser/).
+2. Connect to `bolt://127.0.0.1:7687` as `neo4j` using the password from `.env`.
+3. Open [data/demo.cypher](data/demo.cypher) in your editor. Copy the entire
+   file into the Neo4j Browser query editor and run it as **one statement**.
+4. Run this separate query in the same editor, not in your terminal:
+
+```cypher
+MATCH (m:Module {code: 'DEMO101'})-[:HAS_ASSESSMENT]->(a:Assessment)
+RETURN m.code AS module, a.title AS assessment, a.deadline AS deadline
+ORDER BY assessment;
+```
+
+Expected results:
+
+| module | assessment | deadline |
+| --- | --- | --- |
+| DEMO101 | Presentation | null |
+| DEMO101 | Project report | 2027-01-15 |
+
+The missing presentation deadline is intentional. If you see no rows,
+check that you ran the entire seed file in the default `neo4j` database.
+
+### 4. Start the chat
+
+Back in the terminal:
+
+```sh
+npm run dev
+```
+
+Open [the student assistant](http://localhost:3000). Try these in order:
+
+- **When is the DEMO101 report due?** Expect 15 January 2027.
+- **What about the presentation?** Expect no listed deadline, not a guessed date.
+
+Without an API key, **Graph only** means the server formatted real Neo4j
+results without calling OpenAI. **Local** means the app handled the message
+itself, for example a greeting. New chat clears the current module.
+
+### 5. Optional: enable OpenAI streaming
+
+Create an API key in the [OpenAI Platform](https://platform.openai.com/api-keys)
+and make sure the project has available API credits. Set `OPENAI_API_KEY`
+in `.env`. Keep the example `OPENAI_MODEL` if available, or choose a model
+that supports Chat Completions, tool calling and streaming.
+
+Stop Next.js with Ctrl+C and run `npm run dev` again. No separate OpenAI
+server or additional Cypher commands are needed. Repeat the report question
+and look for **OpenAI** below the answer. If you see **Graph only**, check
+the key, model access and credits, then restart Next.js.
+
+Eligible questions and retrieved facts are sent to OpenAI and may incur
+charges. Use fictional data only and keep this unauthenticated demo local.
+To disable OpenAI, clear `OPENAI_API_KEY` and restart Next.js.
+
+## Stop and restart
+
+Stop Next.js with Ctrl+C, then run `docker compose down`. The Docker volume
+retains the graph and its password. Changing `NEO4J_PASSWORD` in `.env`
+does not reset an existing database password. Avoid `docker compose down -v`
+unless you intend to delete the stored graph.
+
+Next time, start Docker and run:
+
+```sh
+docker compose up -d neo4j
+npm run dev
+```
+
+Wait for Neo4j to be ready before asking questions. You do not need to
+import the graph again unless you removed the volume.
+
+## Development checks
+
+```sh
+npm run typecheck
+npm run build
+```
 
 ## AI assistance
 
