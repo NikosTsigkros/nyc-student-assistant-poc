@@ -8,6 +8,28 @@ For example, given a module code, the assistant should retrieve its assessment
 and deadline, then explain the result with a reference to the source.
 If the graph lacks a deadline, the assistant should say so instead of guessing.
 
+## Chat examples
+
+Select a suggested question to send it immediately, or type your own and
+press **Enter**. Use **Shift+Enter** for a new line. Include the module
+code in your first question so the assistant knows which records to check.
+
+![Welcome screen with three suggested questions and a message box](docs/images/welcome.png)
+
+Try these questions with the [local demo](#run-locally). No OpenAI key is needed.
+
+| What to ask | What to expect |
+| --- | --- |
+| What assessments does DEMO101 have? | Both the presentation and the project report. |
+| When is the DEMO101 report due? | The report is due on 15 January 2027. |
+| What about the presentation? | The assistant checks the same module and reports that no deadline is listed. |
+
+The last two questions are shown below in **Graph only** mode. Notice that
+both source labels refer to DEMO101 even though the follow-up omits the code.
+Select **New chat** to clear that context.
+
+![Chat showing the DEMO101 report deadline and a follow-up confirming no presentation deadline is listed](docs/images/conversation.png)
+
 ## Run locally
 
 **Neo4j is required for assessment lookups. OpenAI is optional.** Start
@@ -86,10 +108,8 @@ Back in the terminal:
 npm run dev
 ```
 
-Open [the student assistant](http://localhost:3000). Try these in order:
-
-- **When is the DEMO101 report due?** Expect 15 January 2027.
-- **What about the presentation?** Expect no listed deadline, not a guessed date.
+Open [the student assistant](http://localhost:3000) and try the
+[chat examples](#chat-examples).
 
 Without an API key, **Graph only** means the server formatted real Neo4j
 results without calling OpenAI. **Local** means the app handled the message
