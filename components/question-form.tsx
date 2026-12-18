@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, BookOpen, CalendarDays, GraduationCap, LoaderCircle, SquarePen } from "lucide-react";
+import { ArrowUp, BookOpen, CalendarDays, GraduationCap, LoaderCircle, Presentation, SquarePen } from "lucide-react";
 import Markdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 
 type Message = { role: "user" | "assistant"; text: string; source?: string };
 
 const suggestions = [
-  "When is the DEMO101 report due?",
-  "What assessments does DEMO101 have?",
+  { question: "When is the DEMO101 report due?", icon: CalendarDays },
+  { question: "What assessments does DEMO101 have?", icon: BookOpen },
+  { question: "When is the DEMO101 presentation due?", icon: Presentation },
 ];
 
 export function QuestionForm() {
@@ -90,10 +91,10 @@ export function QuestionForm() {
             <h2 className="font-serif text-4xl tracking-tight sm:text-5xl">What’s coming up?</h2>
             <p className="mt-4 text-slate-600">Explore assessments and deadlines for DEMO101.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              {suggestions.map((question, index) => (
+              {suggestions.map(({ question, icon: Icon }) => (
                 <button key={question} onClick={() => ask(question)}
-                  className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left text-sm leading-6 transition hover:border-teal-600">
-                  {index ? <BookOpen className="shrink-0 text-teal-700" /> : <CalendarDays className="shrink-0 text-teal-700" />}
+                  className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left text-sm leading-6 transition hover:border-teal-600 sm:last:col-span-2">
+                  <Icon className="shrink-0 text-teal-700" />
                   {question}
                 </button>
               ))}
