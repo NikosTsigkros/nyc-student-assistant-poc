@@ -53,9 +53,9 @@ export function QuestionForm() {
           reply(text, module ? `OpenAI · Source: ${module} · Neo4j (fictional)` : "OpenAI");
         }
       } else {
-        const { answer, source, code } = await response.json();
+        const { answer, source, code, local } = await response.json();
         setModuleCode(code);
-        reply(answer, source && `Graph only · ${source}`);
+        reply(answer, local ? "Local · No API usage" : source && `Graph only · ${source}`);
       }
     } catch {
       reply("Connection interrupted. Please try again.");

@@ -1,6 +1,7 @@
 import { openai } from "@ai-sdk/openai";
 import { isStepCount, jsonSchema, streamText, tool } from "ai";
 import { assessments } from "@/lib/graph";
+import { localReply } from "@/lib/chat-filter";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -10,19 +11,22 @@ export async function POST(request: Request) {
   }
   const previous = typeof body.moduleCode === "string" && /^[A-Z]{2,8}\d{3,4}$/.test(body.moduleCode)
     ? body.moduleCode : undefined;
-  const code = question.toUpperCase().match(/\b[A-Z]{2,8}\d{3,4}\b/)?.[0] ?? previous;
+  const explicitCode = question.toUpperCase().match(/\b[A-Z]{2,8}\d{3,4}\b/)?.[0];
+  const code = explicitCode ?? previous;
+  const answerLocal = localReply(question, explicitCode, previous);
+  if (answerLocal || !code) {
+    return Response.json({ answer: answerLocal, code: previous, local: true });
+  }
   let lookup: ReturnType<typeof assessments> | undefined;
-  const load = () => lookup ??= code ? assessments(code) : Promise.resolve([]);
+  const load = () => lookup ??= assessments(code);
   const source = "Source: " + code + " · data/demo.cypher (fictional)";
   if (process.env.OPENAI_API_KEY) {
     try {
       const result = streamText({
         model: openai.chat(process.env.OPENAI_MODEL || "gpt-4o-mini"),
-        system: `You are NYC Student Assistant. Answer only in ${/\p{Script=Greek}/u.test(question) ? "Greek" : "English"}. Be concise. For greetings, welcome the student and explain that you help with assessments and deadlines. Otherwise answer directly. Decline unrelated requests. ` +
-          (code ? "Use only assessment tool results for facts. Never infer missing dates."
-            : "No module is selected. Never give assessment facts or dates. For assessment questions ask for a module code, e.g. DEMO101."),
-        prompt: code ? `Module: ${code}\n${question}` : question,
-        tools: code ? {
+        system: `You are NYC Student Assistant. Answer only in ${/\p{Script=Greek}/u.test(question) ? "Greek" : "English"}. Be concise. Use only assessment tool results for facts. Never infer missing dates. Decline unrelated requests.`,
+        prompt: `Module: ${code}\n${question}`,
+        tools: {
           lookupAssessments: tool({
             description: "Read the current module's assessments and deadlines from Neo4j.",
             inputSchema: jsonSchema<Record<string, never>>({
@@ -30,8 +34,8 @@ export async function POST(request: Request) {
             }),
             execute: load,
           }),
-        } : undefined,
-        prepareStep: ({ stepNumber }) => ({ toolChoice: code && stepNumber === 0 ? "required" : "none" }),
+        },
+        prepareStep: ({ stepNumber }) => ({ toolChoice: stepNumber === 0 ? "required" : "none" }),
         stopWhen: isStepCount(2),
         abortSignal: request.signal,
         timeout: 30000,
@@ -40,7 +44,7 @@ export async function POST(request: Request) {
       });
       const reader = result.textStream.getReader();
       const first = await reader.read();
-      if (!first.done && (!code || (lookup && (await lookup).length))) {
+      if (!first.done && lookup && (await lookup).length) {
         const stream = new ReadableStream<string>({
           start(controller) {
             controller.enqueue(first.value);
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
           headers: {
             "Content-Type": "text/plain; charset=utf-8",
             "Cache-Control": "no-store",
-            ...(code ? { "X-Module": code } : {}),
+            "X-Module": code,
           },
         });
       }
@@ -66,9 +70,6 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!code) {
-    return Response.json({ answer: "Hi! I can look up assessments and deadlines. Which module are you interested in? Try DEMO101." });
-  }
   let rows;
   try {
     rows = await load();
