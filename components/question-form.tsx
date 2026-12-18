@@ -42,15 +42,15 @@ export function QuestionForm() {
         body: JSON.stringify({ question, moduleCode }),
       });
       const module = response.headers.get("X-Module");
-      if (module && response.body) {
-        setModuleCode(module);
+      if (response.headers.get("content-type")?.startsWith("text/plain") && response.body) {
+        setModuleCode(module ?? undefined);
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
         let text = "";
         while (true) {
           const chunk = await reader.read();
           if (chunk.done) break;
           text += chunk.value;
-          reply(text, `OpenAI · Source: ${module} · Neo4j (fictional)`);
+          reply(text, module ? `OpenAI · Source: ${module} · Neo4j (fictional)` : "OpenAI");
         }
       } else {
         const { answer, source, code } = await response.json();
