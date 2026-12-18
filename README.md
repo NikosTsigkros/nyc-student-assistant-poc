@@ -82,7 +82,23 @@ Starting Docker creates a database but **does not import the sample graph**.
 2. Connect to `bolt://127.0.0.1:7687` as `neo4j` using the password from `.env`.
 3. Open [data/demo.cypher](data/demo.cypher) in your editor. Copy the entire
    file into the Neo4j Browser query editor and run it as **one statement**.
-4. Run this separate query in the same editor, not in your terminal:
+
+#### Inspect the graph
+
+Run this query in the same Neo4j Browser editor, not in your terminal.
+Select **Graph** to see how DEMO101 connects to its two assessments.
+
+```cypher
+MATCH (m:Module {code: 'DEMO101'})-[r:HAS_ASSESSMENT]->(a:Assessment)
+RETURN m, r, a;
+```
+
+![Neo4j graph showing DEMO101 linked to Presentation and Project report through two HAS_ASSESSMENT relationships](docs/images/neo4j-graph.png)
+
+#### Verify the deadlines
+
+Run this second query and select **Table** to check the dates used in the
+[chat examples](#chat-examples).
 
 ```cypher
 MATCH (m:Module {code: 'DEMO101'})-[:HAS_ASSESSMENT]->(a:Assessment)
@@ -90,12 +106,7 @@ RETURN m.code AS module, a.title AS assessment, a.deadline AS deadline
 ORDER BY assessment;
 ```
 
-Expected results:
-
-| module | assessment | deadline |
-| --- | --- | --- |
-| DEMO101 | Presentation | null |
-| DEMO101 | Project report | 2027-01-15 |
+![Neo4j table showing a null deadline for Presentation and 2027-01-15 for Project report](docs/images/neo4j-table.png)
 
 The missing presentation deadline is intentional. If you see no rows,
 check that you ran the entire seed file in the default `neo4j` database.
